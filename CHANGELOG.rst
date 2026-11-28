@@ -14,6 +14,9 @@ Fixed
   :class:`.StrictMonotonicPolicy` and :class:`.LaxMonotonicPolicy`, instead of treating the initial
   state as an existing epoch identifier. The ``prev_timestamp`` attribute of a fresh
   :class:`.BaseMonotonicPolicy` is now ``-1`` instead of ``0``.
+* Keep the exact millisecond for timestamps after the year 2109: :attr:`.ULID.datetime` was off
+  by a few microseconds, and :meth:`.ULID.from_timestamp` and :meth:`.ULID.from_datetime` could
+  land one millisecond early, because the conversion went through a float number of seconds.
 
 `4.2.0`_ - 2026-11-17
 ---------------------

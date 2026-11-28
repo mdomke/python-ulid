@@ -398,6 +398,18 @@ def test_ulid_from_exact_milliseconds(milliseconds: int) -> None:
     assert ULID.from_datetime(datetime.fromtimestamp(seconds, UTC)).milliseconds == milliseconds
 
 
+# Past 2**42 ms (year 2109) a float in seconds no longer resolves milliseconds to 3 decimals.
+@pytest.mark.parametrize("milliseconds", [8589989947932, 106852994960411, 170980211806854])
+def test_ulid_large_timestamps_keep_exact_milliseconds(milliseconds: int) -> None:
+    ulid = ULID.from_int(milliseconds << 80)
+    expected = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=milliseconds)
+    assert ulid.datetime == expected
+    assert ULID.from_timestamp(ulid.timestamp).milliseconds == milliseconds
+    assert ULID.from_datetime(ulid.datetime).milliseconds == milliseconds
+    naive_local = expected.astimezone().replace(tzinfo=None)
+    assert ULID.from_datetime(naive_local).milliseconds == milliseconds
+
+
 def test_ulid_timestamp_keeps_truncating_sub_milliseconds() -> None:
     expected = 1000999
     assert ULID.from_timestamp(1000.9999).milliseconds == expected
