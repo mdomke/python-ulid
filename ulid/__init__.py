@@ -7,7 +7,9 @@ import time
 import uuid
 from collections.abc import Callable
 from datetime import datetime
+from datetime import timedelta
 from datetime import UTC
+from decimal import Decimal
 from threading import Lock
 from typing import Any
 from typing import cast
@@ -39,6 +41,9 @@ __version__ = _version.__version__
 
 
 RandomnessSource = Callable[[int], bytes]
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_ONE_MILLISECOND = timedelta(milliseconds=1)
 
 
 class MonotonicityPolicy(Protocol):
@@ -196,14 +201,21 @@ class ULIDGenerator:
 
     @staticmethod
     def _seconds_to_milliseconds(seconds: float) -> int:
-        # Round off the float error first, or x.860 s truncates to x859 ms.
-        return int(round(seconds * constants.MILLISECS_IN_SECS, 3))
+        # The shortest repr is the decimal the float stands for: x.860 s * 1000 gives x859.99..,
+        # and past 2**42 ms the float error exceeds what rounding to 3 decimals can absorb.
+        return int(Decimal(repr(seconds)) * constants.MILLISECS_IN_SECS)
+
+    @staticmethod
+    def _datetime_to_milliseconds(value: datetime) -> int:
+        if value.utcoffset() is None:
+            value = value.astimezone()
+        return (value - _EPOCH) // _ONE_MILLISECOND
 
     def _normalize_timestamp(self, value: float | datetime | None = None) -> int:
         if value is None:
             value = self.clock()
         elif isinstance(value, datetime):
-            value = self._seconds_to_milliseconds(value.timestamp())
+            value = self._datetime_to_milliseconds(value)
         elif isinstance(value, float):
             value = self._seconds_to_milliseconds(value)
         if value < constants.MIN_TIMESTAMP:
@@ -438,7 +450,8 @@ class ULID:
             >>> ulid.datetime
             datetime.datetime(2020, 4, 30, 14, 33, 27, 560000, tzinfo=datetime.timezone.utc)
         """
-        return datetime.fromtimestamp(self.timestamp, UTC)
+        seconds, milliseconds = divmod(self.milliseconds, constants.MILLISECS_IN_SECS)
+        return datetime.fromtimestamp(seconds, UTC).replace(microsecond=milliseconds * 1000)
 
     @functools.cached_property
     def hex(self) -> str:
