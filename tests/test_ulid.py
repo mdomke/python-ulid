@@ -1,6 +1,7 @@
 import json
 import time
 import uuid
+import warnings
 from collections.abc import Callable
 from datetime import datetime
 from datetime import timedelta
@@ -137,9 +138,7 @@ def test_comparison() -> None:
     with freeze_time() as frozen_time:
         ulid1 = ULID()
         assert ulid1 == ulid1  # noqa: PLR0124
-        assert ulid1 == int(ulid1)
         assert ulid1 == ulid1.bytes
-        assert ulid1 == str(ulid1)
         assert (ulid1 == object()) is False
 
         frozen_time.tick()
@@ -352,6 +351,44 @@ def test_from_uuid7_with_external_uuid() -> None:
 
     # Check timestamp is correctly extracted (should be exact since it's in milliseconds)
     assert ulid.milliseconds == timestamp_ms
+
+
+def test_eq_with_int_is_deprecated() -> None:
+    ulid = ULID()
+    with pytest.warns(DeprecationWarning, match="type int"):
+        assert ulid == int(ulid)
+    with pytest.warns(DeprecationWarning, match="type int"):
+        assert (ulid != int(ulid)) is False
+
+
+def test_eq_with_str_is_deprecated() -> None:
+    ulid = ULID()
+    with pytest.warns(DeprecationWarning, match="type str"):
+        assert ulid == str(ulid)
+    with pytest.warns(DeprecationWarning, match="type str"):
+        assert (ulid != str(ulid)) is False
+
+
+def test_eq_with_ulid_and_bytes_does_not_warn() -> None:
+    ulid = ULID()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert ulid == ULID.from_bytes(ulid.bytes)
+        assert ulid == ulid.bytes
+        assert (ulid == object()) is False
+
+
+def test_equal_objects_have_equal_hashes() -> None:
+    ulid = ULID()
+    other = ULID.from_bytes(ulid.bytes)
+    assert ulid == other
+    assert hash(ulid) == hash(other)
+    assert other in {ulid}
+    assert len({ulid, other}) == 1
+    assert hash(ulid) == hash(ulid.bytes)
+    assert ulid.bytes in {ulid}
+    lookup: dict[object, str] = {ulid: "found"}
+    assert lookup.get(ulid.bytes) == "found"
 
 
 def test_hash() -> None:
