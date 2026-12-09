@@ -8,6 +8,14 @@ Versions follow `Semantic Versioning <http://www.semver.org>`_
 `Unreleased`_
 -------------
 
+Deprecated
+~~~~~~~~~~
+* Comparing a :class:`.ULID` to an :class:`int` or :class:`str` with ``==`` or ``!=`` now emits a
+  :exc:`DeprecationWarning` and will be removed in 5.0. Such a comparison could be true while
+  ``hash()`` differed, so lookups in a :class:`dict` or :class:`set` silently failed. Compare
+  against :meth:`.ULID.from_int` or :meth:`.ULID.parse` instead. Comparison with another
+  :class:`.ULID` or with :class:`bytes` is unchanged, and ordering (``<``) is unchanged.
+
 Fixed
 ~~~~~
 * Draw fresh randomness for the first identifier at timestamp zero with
