@@ -5,6 +5,7 @@ import functools
 import os
 import time
 import uuid
+import warnings
 from collections.abc import Callable
 from datetime import datetime
 from datetime import timedelta
@@ -44,6 +45,16 @@ RandomnessSource = Callable[[int], bytes]
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _ONE_MILLISECOND = timedelta(milliseconds=1)
+
+
+def _warn_cross_type_eq(kind: str, alternative: str) -> None:
+    warnings.warn(
+        f"Comparing a ULID with a value of type {kind} using == is deprecated and will be removed in 5.0. "
+        f"Such a comparison can be True while hash() differs, so it breaks dict and set lookups. "
+        f"Convert explicitly instead, e.g. with {alternative}.",
+        DeprecationWarning,
+        stacklevel=3,
+    )
 
 
 class MonotonicityPolicy(Protocol):
@@ -587,10 +598,12 @@ class ULID:
         if isinstance(other, ULID):
             return self.bytes == other.bytes
         if isinstance(other, int):
+            _warn_cross_type_eq("int", "ULID.from_int()")
             return int(self) == other
         if isinstance(other, bytes):
             return self.bytes == other
         if isinstance(other, str):
+            _warn_cross_type_eq("str", "ULID.parse()")
             return str(self) == other
         return NotImplemented
 
