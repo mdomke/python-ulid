@@ -18,6 +18,10 @@ Fixed
   by a few microseconds, and :meth:`.ULID.from_timestamp` and :meth:`.ULID.from_datetime` could
   land one millisecond early, because the conversion went through a float number of seconds.
 
+* Keep float timestamp conversion independent of the application's decimal context:
+  :meth:`.ULID.from_timestamp` no longer rounds incorrectly or raises decimal exceptions
+  when the caller changes precision or enables traps.
+
 `4.2.0`_ - 2026-11-17
 ---------------------
 Added

@@ -5,6 +5,8 @@ from collections.abc import Callable
 from datetime import datetime
 from datetime import timedelta
 from datetime import UTC
+from decimal import Inexact
+from decimal import localcontext
 from typing import Any
 
 import pytest
@@ -413,6 +415,19 @@ def test_ulid_large_timestamps_keep_exact_milliseconds(milliseconds: int) -> Non
 def test_ulid_timestamp_keeps_truncating_sub_milliseconds() -> None:
     expected = 1000999
     assert ULID.from_timestamp(1000.9999).milliseconds == expected
+
+
+@pytest.mark.parametrize("trap_inexact", [False, True])
+@pytest.mark.parametrize(
+    ("seconds", "milliseconds"), [(1699564800.123, 1699564800123), (1000.9999, 1000999)]
+)
+def test_ulid_timestamp_independent_of_decimal_context(
+    seconds: float, milliseconds: int, *, trap_inexact: bool
+) -> None:
+    with localcontext(prec=6) as context:
+        context.traps[Inexact] = trap_inexact
+        assert ULID.from_timestamp(seconds).milliseconds == milliseconds
+        assert not context.flags[Inexact]
 
 
 def test_ulid_from_timestamp_overflow() -> None:
