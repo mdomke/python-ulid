@@ -203,7 +203,11 @@ class ULIDGenerator:
     def _seconds_to_milliseconds(seconds: float) -> int:
         # The shortest repr is the decimal the float stands for: x.860 s * 1000 gives x859.99..,
         # and past 2**42 ms the float error exceeds what rounding to 3 decimals can absorb.
-        return int(Decimal(repr(seconds)) * constants.MILLISECS_IN_SECS)
+        # Use the exact ratio so the caller's Decimal precision, rounding, and traps
+        # cannot affect the timestamp. Preserve truncation toward zero.
+        numerator, denominator = Decimal(repr(seconds)).as_integer_ratio()
+        milliseconds = abs(numerator) * constants.MILLISECS_IN_SECS // denominator
+        return -milliseconds if numerator < 0 else milliseconds
 
     @staticmethod
     def _datetime_to_milliseconds(value: datetime) -> int:
